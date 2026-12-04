@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass
+from typing import Literal, TypeAlias
 
 from pytpg.core import (
     ActionID,
@@ -23,6 +24,8 @@ from pytpg.core import (
 from pytpg.evolution.errors import EvolutionConfigurationError
 from pytpg.evolution.rng import RandomGenerator
 from pytpg.runtime import OperatorRegistry, RuntimeConfig, default_operator_registry
+
+OperandKind: TypeAlias = Literal["input", "register", "constant"]
 
 
 @dataclass(frozen=True, slots=True)
@@ -124,17 +127,29 @@ class GenomeFactory:
     ) -> InputOperand | RegisterOperand | ConstantOperand:
         """Choose uniformly from addressable operand variants."""
 
-        kinds = (
-            ("register", "constant")
-            if self.config.input_size == 0
-            else (
-                "input",
-                "register",
-                "constant",
-            )
-        )
-        kind = kinds[int(rng.integers(len(kinds)))]
+        kinds = self.operand_kinds
+        return self.random_operand_of_kind(rng, kinds[int(rng.integers(len(kinds)))])
+
+    @property
+    def operand_kinds(self) -> tuple[OperandKind, ...]:
+        """Return the operand variants addressable under this genome shape."""
+
+        if self.config.input_size == 0:
+            return ("register", "constant")
+        return ("input", "register", "constant")
+
+    def random_operand_of_kind(
+        self,
+        rng: RandomGenerator,
+        kind: OperandKind,
+    ) -> InputOperand | RegisterOperand | ConstantOperand:
+        """Construct one in-bounds operand of the requested variant."""
+
         if kind == "input":
+            if self.config.input_size == 0:
+                raise EvolutionConfigurationError(
+                    "input operands are unavailable when input_size is 0"
+                )
             return InputOperand(InputIndex(int(rng.integers(self.config.input_size))))
         if kind == "register":
             return RegisterOperand(
@@ -183,4 +198,4 @@ class GenomeFactory:
         )
 
 
-__all__ = ["GenomeConfig", "GenomeFactory"]
+__all__ = ["GenomeConfig", "GenomeFactory", "OperandKind"]

@@ -42,8 +42,17 @@ They are deterministic and graph-local; no process-global counter is used.
   one freshly generated instruction at any position, and clones its learner.
 - **Instruction deletion** chooses a program above its minimum length, deletes
   one instruction, and clones its learner.
-- **Instruction modification** replaces one instruction with a freshly
-  generated valid instruction and clones its learner.
+- **Instruction modification** is a point mutation, following the reference
+  TPG implementation. It chooses one instruction and then, uniformly, one of
+  its fields that has an alternative value: the operator, the destination
+  register, an operand's source kind (input, register, or constant), or an
+  operand's index or constant value. Only that field changes, and it always
+  changes to a different value. A new operator keeps the existing operands, so
+  `r0 = a + b` can become `r0 = a * b`. If the new operator takes fewer
+  operands, the extra ones are dropped; if it takes more, random operands are
+  appended. A source-kind change keeps the operand's index when that index is
+  in range for the new kind, and draws a new one otherwise. A redrawn constant
+  equal to the old value is an explicit no-op. The learner is cloned.
 - **Learner action mutation** chooses uniformly from all alternative atomic
   actions and non-self team references. The last atomic learner in a team may
   change only to another atomic action.
