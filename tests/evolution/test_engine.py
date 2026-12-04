@@ -262,7 +262,7 @@ def test_fixed_seed_toy_evolution_is_reproducible_and_valid() -> None:
 
     assert first_history == second_history
     assert first_population == second_population
-    assert first_history == (0.5,) * 13 + (1.0,) * 8
+    assert first_history == (0.5,) + (1.0,) * 20
     assert all(
         graph.validate().is_valid for graph in first_population.individuals
     )
