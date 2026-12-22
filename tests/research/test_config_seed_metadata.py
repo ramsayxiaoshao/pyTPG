@@ -4,11 +4,14 @@ import pytest
 
 from pytpg.config import TPGConfig
 from pytpg.evolution import (
+    AddLearnerMutation,
+    AddTeamMutation,
     EvolutionConfigurationError,
     GenomeConfig,
     InitializationConfig,
     MutationConfig,
     ReproductionConfig,
+    WeightedMutation,
 )
 from pytpg.metadata import ExperimentMetadata
 from pytpg.seed import SeedManager
@@ -56,6 +59,19 @@ def test_invalid_tournament_size_is_rejected(size: object) -> None:
 def test_initial_team_size_must_fit_mutation_bounds() -> None:
     with pytest.raises(EvolutionConfigurationError, match="team-size bounds"):
         config(mutation=MutationConfig(min_team_size=3, new_team_size=3))
+
+
+def test_mutation_creates_programs_of_the_initial_length() -> None:
+    source = config()
+    reproducer = source.create_reproducer(source.create_initializer().factory)
+
+    assert isinstance(reproducer.mutation, WeightedMutation)
+    lengths = {
+        operator.program_length
+        for operator in reproducer.mutation.operators
+        if isinstance(operator, (AddLearnerMutation, AddTeamMutation))
+    }
+    assert lengths == {source.initialization.program_length}
 
 
 def test_config_reader_rejects_unknown_fields() -> None:

@@ -80,14 +80,28 @@ class MutationConfig:
 def default_mutation(
     factory: GenomeFactory,
     config: MutationConfig | None = None,
+    program_length: int | None = None,
 ) -> WeightedMutation:
-    """Construct the standard eight-category weighted mutation strategy."""
+    """Construct the standard eight-category weighted mutation strategy.
+
+    Parameters
+    ----------
+    factory
+        Source of random genome elements.
+    config
+        Mutation weights and team-size bounds (default ``MutationConfig()``).
+    program_length
+        Length of the programs created by learner and team addition. Pass
+        ``InitializationConfig.program_length`` to match the initial programs. The
+        default is 4, clipped to the genome bounds.
+    """
 
     selected = config or MutationConfig()
-    program_length = min(
-        max(4, factory.config.min_program_length),
-        factory.config.max_program_length,
-    )
+    if program_length is None:
+        program_length = min(
+            max(4, factory.config.min_program_length),
+            factory.config.max_program_length,
+        )
     operators = (
         InsertInstructionMutation(factory),
         DeleteInstructionMutation(factory),

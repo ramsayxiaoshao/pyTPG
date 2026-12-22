@@ -291,6 +291,46 @@ def test_default_mutation_preserves_validity_across_fixed_seed_sequences() -> No
             assert report.is_valid, (seed, outcome, report.errors)
 
 
+@pytest.mark.parametrize(("requested", "expected"), [(None, 4), (2, 2), (7, 7)])
+def test_default_mutation_sets_length_of_new_programs(
+    requested: int | None,
+    expected: int,
+) -> None:
+    config = InitializationConfig(
+        GenomeConfig(2, 4, 3, max_program_length=8),
+        population_size=1,
+        learners_per_team=2,
+        program_length=3,
+    )
+    initializer = GraphInitializer(config)
+    graph = initializer.initialize(create_rng(0))
+    old_ids = {learner.id for team in graph.teams for learner in team.learners}
+    mutation = default_mutation(initializer.factory, program_length=requested)
+    add_operators = [
+        operator
+        for operator in mutation.operators
+        if isinstance(operator, (AddLearnerMutation, AddTeamMutation))
+    ]
+
+    assert len(add_operators) == 2
+    for operator in add_operators:
+        mutated = operator.mutate(graph, create_rng(1)).graph
+        lengths = {
+            len(learner.program.instructions)
+            for team in mutated.teams
+            for learner in team.learners
+            if learner.id not in old_ids
+        }
+        assert lengths == {expected}
+
+
+def test_default_mutation_rejects_length_outside_genome_bounds() -> None:
+    factory = GenomeFactory(GenomeConfig(2, 4, 3, max_program_length=8))
+
+    with pytest.raises(EvolutionConfigurationError, match="program_length"):
+        default_mutation(factory, program_length=9)
+
+
 @pytest.mark.parametrize(
     "values",
     [
