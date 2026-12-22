@@ -16,6 +16,8 @@ version-1 field set, including fields whose Python constructors have defaults.
 This prevents an omitted field from silently acquiring a different default in a
 future package release.
 
+The one optional field is `operators` in the genome configuration, which was added after version 1 was defined. It is written only when it differs from the original ten operators, and an omitted field always means those ten. Representations and digests of earlier configurations are therefore unchanged.
+
 ## Seed ownership
 
 `SeedManager(master_seed)` derives 128-bit seeds by hashing the master seed,

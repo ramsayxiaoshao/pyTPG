@@ -21,7 +21,7 @@ from pytpg.runtime.errors import (
 from pytpg.runtime.operators import (
     Operator,
     OperatorRegistry,
-    default_operator_registry,
+    builtin_operator_registry,
 )
 from pytpg.runtime.registers import RegisterFile
 
@@ -45,7 +45,7 @@ class ProgramExecutor:
         operators: OperatorRegistry | None = None,
     ) -> None:
         self.config = config
-        self.operators = operators or default_operator_registry()
+        self.operators = operators or builtin_operator_registry()
 
     def validate(self, program: ProgramLike) -> None:
         """Validate all configuration-dependent instruction constraints."""
@@ -76,6 +76,12 @@ class ProgramExecutor:
             raise InvalidInstructionError(msg)
 
         for operand in instruction.operands:
+            if operand.kind not in operator.operand_kinds:
+                msg = (
+                    f"instruction {position} operator {operator.name!r} does not "
+                    f"accept {operand.kind} operands"
+                )
+                raise InvalidInstructionError(msg)
             if operand.kind == "input" and operand.index >= self.config.input_size:
                 msg = (
                     f"instruction {position} input index {operand.index} is outside "
@@ -109,6 +115,8 @@ class ProgramExecutor:
                 self._resolve_operand(operand, normalized_observation, registers)
                 for operand in instruction.operands
             )
+            if operator.reads_destination:
+                operands += (registers.read(instruction.destination),)
             result = self._apply_operator(operator, operands)
             registers.write(instruction.destination, result)
 

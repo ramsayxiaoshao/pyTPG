@@ -81,7 +81,8 @@ rather than relying on the shape inference provided by `graph.act`.
 - Explicit core concepts rather than trainer-owned dictionaries.
 - Immutable value objects and typed identifiers.
 - Environment-independent core architecture.
-- Extensible operator registry with protected deterministic arithmetic.
+- Extensible operator registry with protected deterministic arithmetic, and a
+  configurable selection of 25 built-in operators.
 - Strict observation, register, instruction, and operator validation.
 - Stable raw-bid selection with deterministic tie-breaking.
 - Validated Team-reference traversal with cycle and step-limit safety.
