@@ -156,9 +156,10 @@ def test_operand_value_change_keeps_source_kind() -> None:
 
 
 def test_constant_only_operator_never_gets_another_operand_kind() -> None:
-    factory = GenomeFactory(
-        GenomeConfig(3, register_count=4, n_actions=2, operators=("add", "set_constant"))
+    config = GenomeConfig(
+        3, register_count=4, n_actions=2, operators=("add", "set_constant")
     )
+    factory = GenomeFactory(config)
     # add -> set_constant redraws input 0 as a constant (its only kind: draw 0)
     changed = modified(ADD, [0, 0, 0], (0.5,), factory)
     assert changed == op("set_constant", 1, c(0.5))

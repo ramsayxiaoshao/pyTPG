@@ -108,7 +108,9 @@ class GenomeConfig:
             )
         if not isinstance(self.operators, tuple) or not self.operators:
             raise EvolutionConfigurationError("operators must be a non-empty tuple")
-        unknown = [name for name in self.operators if name not in BUILTIN_OPERATOR_NAMES]
+        unknown = [
+            name for name in self.operators if name not in BUILTIN_OPERATOR_NAMES
+        ]
         if unknown:
             raise EvolutionConfigurationError(f"unknown built-in operators {unknown}")
         if len(set(self.operators)) != len(self.operators):
