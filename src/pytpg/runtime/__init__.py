@@ -37,9 +37,12 @@ from pytpg.runtime.inspection import (
     summarize_graph,
 )
 from pytpg.runtime.operators import (
+    BUILTIN_OPERATOR_NAMES,
+    DEFAULT_OPERATOR_NAMES,
     Operator,
     OperatorFunction,
     OperatorRegistry,
+    builtin_operator_registry,
     default_operator_registry,
 )
 from pytpg.runtime.registers import RegisterFile
@@ -51,6 +54,8 @@ from pytpg.runtime.trace import (
 )
 
 __all__ = [
+    "BUILTIN_OPERATOR_NAMES",
+    "DEFAULT_OPERATOR_NAMES",
     "DetailedTraversalResult",
     "LearnerEvaluationTrace",
     "TeamDecisionTrace",
@@ -85,6 +90,7 @@ __all__ = [
     "TraversalStep",
     "UnknownOperatorError",
     "ValidationSeverity",
+    "builtin_operator_registry",
     "cyclic_team_ids",
     "default_operator_registry",
     "reachable_team_ids",

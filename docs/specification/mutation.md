@@ -50,7 +50,8 @@ They are deterministic and graph-local; no process-global counter is used.
   changes to a different value. A new operator keeps the existing operands, so
   `r0 = a + b` can become `r0 = a * b`. If the new operator takes fewer
   operands, the extra ones are dropped; if it takes more, random operands are
-  appended. A source-kind change keeps the operand's index when that index is
+  appended. Operands of a kind that the new operator does not accept are
+  redrawn. A source-kind change keeps the operand's index when that index is
   in range for the new kind, and draws a new one otherwise. A redrawn constant
   equal to the old value is an explicit no-op. The learner is cloned.
 - **Learner action mutation** chooses uniformly from all alternative atomic

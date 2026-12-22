@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass
-from typing import Literal, TypeAlias
 
 from pytpg.core import (
     ActionID,
@@ -23,14 +22,41 @@ from pytpg.core import (
 )
 from pytpg.evolution.errors import EvolutionConfigurationError
 from pytpg.evolution.rng import RandomGenerator
-from pytpg.runtime import OperatorRegistry, RuntimeConfig, default_operator_registry
-
-OperandKind: TypeAlias = Literal["input", "register", "constant"]
+from pytpg.runtime import (
+    BUILTIN_OPERATOR_NAMES,
+    DEFAULT_OPERATOR_NAMES,
+    Operator,
+    OperatorRegistry,
+    RuntimeConfig,
+    builtin_operator_registry,
+)
+from pytpg.runtime.operators import OperandKind
 
 
 @dataclass(frozen=True, slots=True)
 class GenomeConfig:
-    """Shape and bounded random-construction policy for graph genomes."""
+    """Shape and bounded random-construction policy for graph genomes.
+
+    Parameters
+    ----------
+    input_size
+        Number of observation values.
+    register_count
+        Number of registers per program.
+    n_actions
+        Number of atomic actions.
+    min_program_length
+        Fewest instructions per program.
+    max_program_length
+        Most instructions per program.
+    constant_min
+        Lower bound of random constants.
+    constant_max
+        Upper bound of random constants (exclusive).
+    operators
+        Names of the built-in operators used in new and mutated instructions. The
+        order matters for reproducibility.
+    """
 
     input_size: int
     register_count: int
@@ -39,6 +65,7 @@ class GenomeConfig:
     max_program_length: int = 16
     constant_min: float = -1.0
     constant_max: float = 1.0
+    operators: tuple[str, ...] = DEFAULT_OPERATOR_NAMES
 
     def __post_init__(self) -> None:
         RuntimeConfig(self.input_size, self.register_count)
@@ -79,10 +106,27 @@ class GenomeConfig:
             raise EvolutionConfigurationError(
                 "constant_min must be strictly less than constant_max"
             )
+        if not isinstance(self.operators, tuple) or not self.operators:
+            raise EvolutionConfigurationError("operators must be a non-empty tuple")
+        unknown = [
+            name for name in self.operators if name not in BUILTIN_OPERATOR_NAMES
+        ]
+        if unknown:
+            raise EvolutionConfigurationError(f"unknown built-in operators {unknown}")
+        if len(set(self.operators)) != len(self.operators):
+            raise EvolutionConfigurationError("operators must not contain duplicates")
 
 
 class GenomeFactory:
-    """Construct random valid genome values using only a supplied RNG."""
+    """Construct random valid genome values using only a supplied RNG.
+
+    Parameters
+    ----------
+    config
+        Genome shape and random-construction policy.
+    operators
+        Custom registry that replaces the built-in operators named in ``config``.
+    """
 
     __slots__ = ("config", "operators")
 
@@ -92,9 +136,14 @@ class GenomeFactory:
         operators: OperatorRegistry | None = None,
     ) -> None:
         self.config = config
-        self.operators = operators or default_operator_registry()
+        self.operators = operators or builtin_operator_registry(config.operators)
         if not self.operators.names:
             raise EvolutionConfigurationError("operator registry cannot be empty")
+        for name in self.operators.names:
+            if not self.accepted_operand_kinds(self.operators.resolve(name)):
+                raise EvolutionConfigurationError(
+                    f"operator {name!r} accepts no operand available to this genome"
+                )
 
     @property
     def runtime_config(self) -> RuntimeConfig:
@@ -118,16 +167,28 @@ class GenomeFactory:
         return Instruction(
             OperatorName(name),
             destination_index,
-            tuple(self.random_operand(rng) for _ in range(operator.arity)),
+            tuple(self.random_operand(rng, operator) for _ in range(operator.arity)),
         )
 
     def random_operand(
         self,
         rng: RandomGenerator,
+        operator: Operator | None = None,
     ) -> InputOperand | RegisterOperand | ConstantOperand:
-        """Choose uniformly from addressable operand variants."""
+        """Choose uniformly from addressable operand variants.
 
-        kinds = self.operand_kinds
+        Parameters
+        ----------
+        rng
+            Source of random draws.
+        operator
+            Restrict the choice to variants this operator accepts.
+        """
+
+        if operator is None:
+            kinds = self.operand_kinds
+        else:
+            kinds = self.accepted_operand_kinds(operator)
         return self.random_operand_of_kind(rng, kinds[int(rng.integers(len(kinds)))])
 
     @property
@@ -137,6 +198,19 @@ class GenomeFactory:
         if self.config.input_size == 0:
             return ("register", "constant")
         return ("input", "register", "constant")
+
+    def accepted_operand_kinds(self, operator: Operator) -> tuple[OperandKind, ...]:
+        """Return the addressable operand variants that an operator accepts.
+
+        Parameters
+        ----------
+        operator
+            The operator that would receive the operand.
+        """
+
+        return tuple(
+            kind for kind in self.operand_kinds if kind in operator.operand_kinds
+        )
 
     def random_operand_of_kind(
         self,

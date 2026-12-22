@@ -39,7 +39,11 @@ from pytpg.evolution import (
     create_rng,
     default_mutation,
 )
-from pytpg.runtime import reachable_team_ids
+from pytpg.runtime import (
+    BUILTIN_OPERATOR_NAMES,
+    DEFAULT_OPERATOR_NAMES,
+    reachable_team_ids,
+)
 
 
 class ZeroRNG:
@@ -267,9 +271,12 @@ def test_invalid_mutation_weight_is_rejected(weight: object) -> None:
         WeightedMutation((MarkerMutation("only"),), (weight,))  # type: ignore[arg-type]
 
 
-def test_default_mutation_preserves_validity_across_fixed_seed_sequences() -> None:
+@pytest.mark.parametrize("operators", [DEFAULT_OPERATOR_NAMES, BUILTIN_OPERATOR_NAMES])
+def test_default_mutation_preserves_validity_across_fixed_seed_sequences(
+    operators: tuple[str, ...],
+) -> None:
     config = InitializationConfig(
-        GenomeConfig(2, 4, 3, max_program_length=8),
+        GenomeConfig(2, 4, 3, max_program_length=8, operators=operators),
         population_size=1,
         team_count=2,
         learners_per_team=4,

@@ -15,6 +15,20 @@ from pytpg.evolution.reproduction import Reproducer, ReproductionConfig
 from pytpg.evolution.selection import TournamentSelection
 from pytpg.runtime import OperatorRegistry
 
+# Meaning of a stored configuration without an "operators" field. Never change it.
+_VERSION_1_OPERATORS = (
+    "identity",
+    "add",
+    "subtract",
+    "multiply",
+    "divide",
+    "sin",
+    "cos",
+    "log",
+    "min",
+    "max",
+)
+
 
 @dataclass(frozen=True, slots=True)
 class TPGConfig:
@@ -64,9 +78,18 @@ class TPGConfig:
             )
 
     def to_dict(self) -> dict[str, object]:
-        """Return the stable JSON-compatible configuration representation."""
+        """Return the stable JSON-compatible configuration representation.
 
-        return asdict(self)
+        ``operators`` is written only when it differs from the original ten, so the
+        representation and digest of earlier configurations do not change.
+        """
+
+        value = asdict(self)
+        genome = value["initialization"]["genome"]
+        operators = genome.pop("operators")
+        if operators != _VERSION_1_OPERATORS:
+            genome["operators"] = list(operators)
+        return value
 
     @classmethod
     def from_dict(cls, value: object) -> TPGConfig:
@@ -90,7 +113,10 @@ class TPGConfig:
             },
             "initialization",
         )
-        genome = _mapping(initialization["genome"], "genome")
+        genome = dict(_mapping(initialization["genome"], "genome"))
+        operators = genome.pop("operators", _VERSION_1_OPERATORS)
+        if not isinstance(operators, (list, tuple)):
+            raise EvolutionConfigurationError("genome operators must be a list")
         mutation = _mapping(root["mutation"], "mutation")
         reproduction = _mapping(root["reproduction"], "reproduction")
         _require_keys(
@@ -106,6 +132,7 @@ class TPGConfig:
             },
             "genome",
         )
+        genome["operators"] = tuple(cast(list[str], operators))
         _require_keys(
             mutation,
             {

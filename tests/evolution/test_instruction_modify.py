@@ -92,6 +92,7 @@ def modified(
     source: Instruction,
     draws: list[int],
     uniforms: tuple[float, ...] = (),
+    factory: GenomeFactory = FACTORY,
 ) -> Instruction:
     """Run the mutation on a one-instruction graph with scripted draws.
 
@@ -99,7 +100,7 @@ def modified(
     """
 
     rng = ScriptedRNG([0, 0, *draws], uniforms)
-    outcome = ModifyInstructionMutation(FACTORY).mutate(graph_of(source), rng)
+    outcome = ModifyInstructionMutation(factory).mutate(graph_of(source), rng)
     assert outcome.applied
     assert rng.exhausted()
     return outcome.graph.teams[0].learners[0].program.instructions[0]
@@ -152,6 +153,31 @@ def test_operand_value_change_keeps_source_kind() -> None:
     assert modified(ADD, [3, 0]) == op("add", 1, x(1), r(2))
     # alternatives to register 2: draw 2 -> register 3
     assert modified(ADD, [5, 2]) == op("add", 1, x(0), r(3))
+
+
+def test_constant_only_operator_never_gets_another_operand_kind() -> None:
+    config = GenomeConfig(
+        3, register_count=4, n_actions=2, operators=("add", "set_constant")
+    )
+    factory = GenomeFactory(config)
+    # add -> set_constant redraws input 0 as a constant (its only kind: draw 0)
+    changed = modified(ADD, [0, 0, 0], (0.5,), factory)
+    assert changed == op("set_constant", 1, c(0.5))
+    # set_constant -> add keeps the constant and appends register 2
+    assert modified(changed, [0, 0, 1, 2], (), factory) == op("add", 1, c(0.5), r(2))
+    # fields: operator, destination, value 0; there is no source field
+    assert modified(changed, [2], (0.75,), factory) == op("set_constant", 1, c(0.75))
+
+
+def test_instruction_without_any_alternative_is_an_explicit_noop() -> None:
+    read_input = Operator("read_input", 1, lambda v: v[0], operand_kinds=("input",))
+    factory = GenomeFactory(GenomeConfig(1, 1, 2), OperatorRegistry((read_input,)))
+    graph = graph_of(op("read_input", 0, x(0)))
+
+    outcome = ModifyInstructionMutation(factory).mutate(graph, ScriptedRNG([0, 0]))
+
+    assert not outcome.applied
+    assert outcome.graph is graph
 
 
 def test_constant_value_change_redraws_constant() -> None:

@@ -28,6 +28,7 @@ from pytpg.evolution.mutation._utils import (
 )
 from pytpg.evolution.mutation.base import MutationOutcome
 from pytpg.evolution.rng import RandomGenerator
+from pytpg.runtime import Operator
 
 
 def _memberships(
@@ -138,7 +139,8 @@ class ModifyInstructionMutation:
     source kind, or one operand's index/constant changes while the rest of the
     instruction is kept. Changing the operator keeps the existing operands, so
     ``r0 = a + b`` can become ``r0 = a * b``. Operands are truncated or extended
-    with fresh random operands when the new operator has a different arity.
+    with fresh random operands when the new operator has a different arity, and
+    operands of a kind that the new operator does not accept are redrawn.
     """
 
     factory: GenomeFactory
@@ -151,9 +153,9 @@ class ModifyInstructionMutation:
         instructions = list(source.program.instructions)
         position = choose_index(rng, len(instructions))
         original = instructions[position]
-        # Never empty: every operator has arity >= 1 and at least the register
-        # and constant operand kinds exist, so an operand source can always move.
         fields = self._mutable_fields(original)
+        if not fields:
+            return noop(graph, self.name, f"instruction {position} has no alternative")
         field = fields[choose_index(rng, len(fields))]
         modified = self._modify_field(original, field, rng)
         label = field[0] if field[1] is None else f"{field[0]} {field[1]}"
@@ -187,7 +189,8 @@ class ModifyInstructionMutation:
             fields.append(("operator", None))
         if config.register_count > 1:
             fields.append(("destination", None))
-        kind_count = len(self.factory.operand_kinds)
+        operator = self.factory.operators.resolve(instruction.operator)
+        kind_count = len(self.factory.accepted_operand_kinds(operator))
         for index, operand in enumerate(instruction.operands):
             if kind_count > 1:
                 fields.append(("operand_source", index))
@@ -211,13 +214,18 @@ class ModifyInstructionMutation:
             name = names[
                 _other_index(rng, names.index(instruction.operator), len(names))
             ]
-            arity = self.factory.operators.resolve(name).arity
-            kept = instruction.operands[:arity]
-            added = tuple(
-                self.factory.random_operand(rng) for _ in range(arity - len(kept))
-            )
+            operator = self.factory.operators.resolve(name)
+            new_operands: list[Operand] = []
+            for position in range(operator.arity):
+                if (
+                    position < len(instruction.operands)
+                    and instruction.operands[position].kind in operator.operand_kinds
+                ):
+                    new_operands.append(instruction.operands[position])
+                else:
+                    new_operands.append(self.factory.random_operand(rng, operator))
             return Instruction(
-                OperatorName(name), instruction.destination, kept + added
+                OperatorName(name), instruction.destination, tuple(new_operands)
             )
         if kind == "destination":
             destination = _other_index(
@@ -231,17 +239,23 @@ class ModifyInstructionMutation:
         assert index is not None
         operands = list(instruction.operands)
         if kind == "operand_source":
-            operands[index] = self._switch_source(operands[index], rng)
+            operator = self.factory.operators.resolve(instruction.operator)
+            operands[index] = self._switch_source(operands[index], operator, rng)
         else:
             operands[index] = self._change_value(operands[index], rng)
         return Instruction(
             instruction.operator, instruction.destination, tuple(operands)
         )
 
-    def _switch_source(self, operand: Operand, rng: RandomGenerator) -> Operand:
+    def _switch_source(
+        self,
+        operand: Operand,
+        operator: Operator,
+        rng: RandomGenerator,
+    ) -> Operand:
         """Move an operand to another source kind, keeping its index if in range."""
 
-        kinds = self.factory.operand_kinds
+        kinds = self.factory.accepted_operand_kinds(operator)
         target = kinds[_other_index(rng, kinds.index(operand.kind), len(kinds))]
         config = self.factory.config
         if not isinstance(operand, ConstantOperand):

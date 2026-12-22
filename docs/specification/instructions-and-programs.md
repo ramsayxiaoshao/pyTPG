@@ -53,7 +53,7 @@ must receive an explicit random generator.
 
 ## Built-in operators
 
-The default registry contains these exact fixed-arity names:
+The default registry contains these exact fixed-arity names, in this order:
 
 | Name | Arity | Result |
 | --- | ---: | --- |
@@ -68,13 +68,55 @@ The default registry contains these exact fixed-arity names:
 | `min` | 2 | `min(x, y)` |
 | `max` | 2 | `max(x, y)` |
 
-Every call to `default_operator_registry()` MUST return a fresh registry so one
-experiment cannot mutate another experiment's instruction set. Custom operators
-are registered as `(name, arity, callable)` values without executor changes.
+Further built-in operators can be selected by name:
+
+| Name | Arity | Result |
+| --- | ---: | --- |
+| `set_constant` | 1 | `x`, which must be a constant operand |
+| `abs` | 1 | absolute value of `x` |
+| `reciprocal` | 1 | `0.0` if `x == 0.0`, otherwise `1 / x` |
+| `square` | 1 | `x * x` |
+| `cube` | 1 | `x * x * x` |
+| `sqrt` | 1 | `0.0` if `x < 0.0`, otherwise the square root of `x` |
+| `pow` | 2 | `x ** y` |
+| `exp` | 1 | `e ** x` |
+| `tan` | 1 | `tan(x)` |
+| `arcsin` | 1 | inverse sine of `x` |
+| `arccos` | 1 | inverse cosine of `x` |
+| `arctan` | 1 | inverse tangent of `x` |
+| `tanh` | 1 | `tanh(x)` |
+| `heaviside` | 1 | `1.0` if `x >= 0.0`, otherwise `0.0` |
+| `conditional_negate` | 2 | the destination register's old value, negated if `x < y` |
+
+`GenomeConfig.operators` names the operators that random construction and
+mutation use. It defaults to the default registry; names are drawn uniformly, and
+their order is part of the reproducible configuration:
+
+```python
+GenomeConfig(
+    input_size=4,
+    register_count=8,
+    n_actions=2,
+    operators=(
+        "add", "subtract", "multiply", "divide", "cos", "log", "exp",
+        "conditional_negate", "set_constant",
+    ),
+)
+```
+
+Execution and validation without an explicit registry accept every built-in
+operator, so a graph runs without repeating the selection.
+
+Every call to `default_operator_registry()` and `builtin_operator_registry()` MUST
+return a fresh registry so one experiment cannot mutate another experiment's
+instruction set. Custom operators are registered as `(name, arity, callable)`
+values without executor changes. An operator MAY restrict its operand kinds with
+`operand_kinds`. With `reads_destination=True` its callable receives the
+destination register's current value after the operand values.
 
 ## Numerical safety
 
-Protected division and logarithm use the exact behavior in the table. Any
+Protected operators use the exact behavior in the tables. Any
 `ArithmeticError` or `ValueError` raised by an operator produces `0.0`. Any NaN
 or infinity returned by an operator is also normalized to `0.0` before the
 destination write. A custom operator returning a non-real value violates the

@@ -1,5 +1,7 @@
 """Experiment configuration, named seed, and provenance tests."""
 
+import json
+
 import pytest
 
 from pytpg.config import TPGConfig
@@ -41,6 +43,38 @@ def test_config_round_trip_and_digest_are_stable() -> None:
     assert restored == source
     assert restored.digest == source.digest
     assert len(source.digest) == 64
+
+
+def test_default_operators_keep_the_original_representation() -> None:
+    source = config()
+    genome = source.to_dict()["initialization"]["genome"]  # type: ignore[index]
+
+    assert "operators" not in genome
+    # digest computed before the operators field existed
+    assert source.digest == (
+        "a05bb18d963538e711403b8aa4587bd48dca6ba0c58ba004aae77740768c2022"
+    )
+
+
+def test_selected_operators_survive_json_and_reach_the_factory() -> None:
+    names = ("add", "exp", "set_constant", "conditional_negate")
+    source = config(
+        initialization=InitializationConfig(
+            GenomeConfig(1, 3, 2, operators=names), population_size=6
+        )
+    )
+
+    restored = TPGConfig.from_dict(json.loads(json.dumps(source.to_dict())))
+
+    assert restored == source
+    assert source.digest != config().digest
+    assert restored.create_initializer().factory.operators.names == names
+
+
+@pytest.mark.parametrize("operators", [(), ("missing",), ("add", "add"), ["add"]])
+def test_invalid_operator_selection_is_rejected(operators: object) -> None:
+    with pytest.raises(EvolutionConfigurationError, match="operators"):
+        GenomeConfig(1, 3, 2, operators=operators)  # type: ignore[arg-type]
 
 
 def test_digest_changes_when_algorithm_configuration_changes() -> None:
