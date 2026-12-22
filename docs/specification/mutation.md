@@ -68,6 +68,11 @@ They are deterministic and graph-local; no process-global counter is used.
   above its minimum size. It does not recursively delete teams that become
   orphaned; orphan diagnostics remain warnings under the graph specification.
 
+Programs created by learner and team addition start at one fixed length.
+`TPGConfig` sets it to the initial `program_length`; `default_mutation` called
+directly takes it as an argument and otherwise uses 4, clipped to the genome
+bounds. Later instruction mutations can change it within those bounds.
+
 Candidate memberships and mutation choices use stable graph order followed by
 the supplied RNG. A mutation never repairs unrelated pre-existing graph errors;
 evolution expects valid input graphs.

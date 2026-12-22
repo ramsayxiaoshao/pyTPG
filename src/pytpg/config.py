@@ -170,7 +170,9 @@ class TPGConfig:
 
         return Reproducer(
             TournamentSelection(self.tournament_size),
-            default_mutation(factory, self.mutation),
+            default_mutation(
+                factory, self.mutation, self.initialization.program_length
+            ),
             self.reproduction,
         )
 
