@@ -125,9 +125,7 @@ class IndependentMultiAgentRuntime:
 
         self._require_active()
         normalized = ordered_observations(self.specs, observations)
-        snapshots = tuple(
-            controller.memory.snapshot() for controller in self.controllers
-        )
+        snapshots = tuple(controller.snapshot() for controller in self.controllers)
         traversals: list[StatefulTraversalResult] = []
         try:
             for controller, observation in zip(
@@ -157,7 +155,7 @@ class IndependentMultiAgentRuntime:
         """End every controller episode in deterministic roster order."""
 
         self._require_active()
-        before = tuple(controller.memory.snapshot() for controller in self.controllers)
+        before = tuple(controller.snapshot() for controller in self.controllers)
         snapshots: list[MemorySnapshot] = []
         try:
             for controller in self.controllers:

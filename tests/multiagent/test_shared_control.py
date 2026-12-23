@@ -15,6 +15,7 @@ from pytpg.core import (
     Program,
     ProgramID,
     RegisterIndex,
+    RegisterOperand,
     Team,
     TeamID,
     TPGGraph,
@@ -138,3 +139,34 @@ def test_shared_control_enforces_episode_lifecycle() -> None:
     runtime.end_episode()
     with pytest.raises(MultiAgentStateError, match="reset_episode"):
         runtime.step(observations)
+
+
+def counter_graph() -> TPGGraph:
+    """Bid the number of decisions made so far in the episode."""
+
+    program = Program(
+        ProgramID(0),
+        (
+            Instruction(
+                OperatorName("add"),
+                RegisterIndex(0),
+                (RegisterOperand(RegisterIndex(0)), ConstantOperand(1.0)),
+            ),
+        ),
+    )
+    team = Team(TeamID(0), (Learner(LearnerID(0), program, AtomicAction(ActionID(0))),))
+    return TPGGraph((team,), (team.id,))
+
+
+def test_shared_control_can_keep_registers() -> None:
+    runtime = SharedControlRuntime.create(
+        (AgentSpec(AgentID("a"), 0, 1), AgentSpec(AgentID("b"), 0, 1)),
+        counter_graph(),
+        persistent_registers=True,
+    )
+    runtime.reset_episode()
+
+    steps = [runtime.step({AgentID("a"): (), AgentID("b"): ()}) for _ in range(3)]
+
+    assert [s.traversal.traversal.steps[0].bid for s in steps] == [1.0, 2.0, 3.0]
+    assert runtime.end_episode().program_registers == ((0, (3.0,)),)

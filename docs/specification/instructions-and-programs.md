@@ -27,16 +27,21 @@ indices MUST be reported as validation errors; they MUST NOT be silently wrapped
 A program is a non-empty ordered tuple of instructions. The reference executor
 MUST:
 
-1. allocate a fresh, independent, all-zero register file for every execution;
+1. allocate an independent register file for every execution, starting from the
+   program's `initial_registers` and zero for any remaining register;
 2. execute instructions in tuple order;
 3. resolve every operand through its explicit tag;
 4. write only the instruction's destination register;
 5. apply the numerical-safety policy below; and
 6. return the final finite value in register 0 as the raw bid.
 
-Stateful composition does not alter this lifecycle. Persistent episode memory
-is appended to the observation as explicit input channels; it does not seed or
-reuse program registers. See [Stateful memory](stateful-memory.md).
+`Program.initial_registers` is empty by default, so registers start at zero. With
+`GenomeConfig.evolve_initial_registers=True` every new program draws one value per
+register from the constant range, and [mutation](mutation.md) changes them.
+
+A stateful controller may instead continue from the registers that the same program
+left at its previous execution in the episode. See
+[Stateful TPG](stateful-memory.md).
 
 The observation MUST be a one-dimensional sequence whose length exactly equals
 `RuntimeConfig.input_size`. Each value MUST be a finite real number. The executor

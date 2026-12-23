@@ -35,10 +35,12 @@ heterogeneous-control model.
 Multiple controllers MAY point to the same immutable `TPGGraph`. This is
 parameter sharing, not shared live execution state. Controllers MUST NOT share
 a `StatefulGraphRuntime` or `Memory` instance: every agent owns its episode
-state independently.
+state independently. `TPGAgentController.create` and `SharedControlRuntime.create`
+accept `persistent_registers=True`; each controller then keeps its own program
+registers, also when controllers share a graph.
 
 All observations are validated before the first graph traverses. Before a step,
-the runtime snapshots every agent memory. If any controller traversal, action
+the runtime snapshots every agent's memory and program registers. If any controller traversal, action
 check, or memory update fails, it restores every snapshot and re-raises the
 original failure. A successful independent step therefore advances all agent
 memories exactly once; a failed step advances none.

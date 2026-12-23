@@ -70,12 +70,14 @@ Milestone 6 fixes explicit episode reset, memory appended after the raw
 observation, one atomic memory update after successful graph traversal,
 unchanged zero-initialized learner registers, per-graph evaluation memory, and
 oldest-to-newest observation-history ordering. See
-[Stateful memory](stateful-memory.md).
+[Stateful TPG](stateful-memory.md).
 
-Persistent per-learner registers, explicit memory-addressing instructions,
-evolved memory-write actions, memory mutation, and mid-episode environment plus
-memory checkpoints remain alternative research designs rather than implicit
-parts of the reference runtime.
+Persistent program registers with optionally evolved initial values were added
+later and are now the default of `StatefulGraphRuntime`; external memory is optional.
+
+Explicit memory-addressing instructions, evolved memory-write actions,
+memory mutation, and mid-episode environment plus memory checkpoints remain
+alternative research designs rather than implicit parts of the reference runtime.
 
 ## Resolved in Milestone 7: multi-agent TPG
 

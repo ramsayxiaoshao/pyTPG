@@ -19,6 +19,7 @@ from pytpg.runtime.errors import (
 from pytpg.runtime.executor import ExecutionResult, ProgramExecutor
 from pytpg.runtime.graph_runtime import (
     GraphRuntime,
+    ProgramRegisters,
     TraversalActionKind,
     TraversalResult,
     TraversalStep,
@@ -77,6 +78,7 @@ __all__ = [
     "OperatorFunction",
     "OperatorRegistry",
     "ProgramExecutor",
+    "ProgramRegisters",
     "RegisterAccessError",
     "RegisterFile",
     "RootSelectionError",

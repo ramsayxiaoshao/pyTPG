@@ -118,9 +118,30 @@ class GymnasiumEpisodeResult:
 
 
 class GymnasiumFitness:
-    """Mean episodic return with common random seeds across all graphs."""
+    """Mean episodic return with common random seeds across all graphs.
 
-    __slots__ = ("config", "environment_factory", "memory_factory")
+    Evaluation is stateless by default: a decision depends only on the current
+    observation.
+
+    Parameters
+    ----------
+    environment_factory
+        Creates one fresh environment per evaluated graph.
+    config
+        Episode seeds and step limit.
+    memory_factory
+        Creates a memory component whose values are appended to the observation. The
+        graphs then need an ``input_size`` that includes them.
+    persistent_registers
+        Let every program keep its registers between the decisions of an episode.
+    """
+
+    __slots__ = (
+        "config",
+        "environment_factory",
+        "memory_factory",
+        "persistent_registers",
+    )
 
     def __init__(
         self,
@@ -128,6 +149,7 @@ class GymnasiumFitness:
         config: GymnasiumEvaluationConfig,
         *,
         memory_factory: MemoryFactory | None = None,
+        persistent_registers: bool = False,
     ) -> None:
         if not callable(environment_factory):
             raise GymnasiumEvaluationError("environment_factory must be callable")
@@ -135,9 +157,12 @@ class GymnasiumFitness:
             raise GymnasiumEvaluationError("config must be a GymnasiumEvaluationConfig")
         if memory_factory is not None and not callable(memory_factory):
             raise GymnasiumEvaluationError("memory_factory must be callable or None")
+        if not isinstance(persistent_registers, bool):
+            raise GymnasiumEvaluationError("persistent_registers must be a bool")
         self.environment_factory = environment_factory
         self.config = config
         self.memory_factory = memory_factory
+        self.persistent_registers = persistent_registers
 
     def __call__(self, graph: TPGGraph) -> float:
         """Return mean total reward, suitable for `SequentialEvaluator`."""
@@ -172,6 +197,7 @@ class GymnasiumFitness:
                         runtime,
                         memory,
                         adapter.input_size,
+                        persistent_registers=self.persistent_registers,
                     )
                 controller.reset_episode()
                 total_reward = 0.0

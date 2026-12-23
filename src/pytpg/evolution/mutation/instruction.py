@@ -70,7 +70,13 @@ class InsertInstructionMutation:
         ids = GraphIDAllocator.from_graph(graph)
         learner = Learner(
             ids.learner_id(),
-            Program(ids.program_id(), tuple(instructions)),
+            Program(
+                ids.program_id(),
+                tuple(instructions),
+                self.factory.mutate_initial_registers(
+                    source.program.initial_registers, rng
+                ),
+            ),
             source.action,
         )
         candidate = replace_learner(graph, team_index, learner_index, learner)
@@ -103,7 +109,13 @@ class DeleteInstructionMutation:
         ids = GraphIDAllocator.from_graph(graph)
         learner = Learner(
             ids.learner_id(),
-            Program(ids.program_id(), tuple(instructions)),
+            Program(
+                ids.program_id(),
+                tuple(instructions),
+                self.factory.mutate_initial_registers(
+                    source.program.initial_registers, rng
+                ),
+            ),
             source.action,
         )
         candidate = replace_learner(graph, team_index, learner_index, learner)
@@ -169,7 +181,13 @@ class ModifyInstructionMutation:
         ids = GraphIDAllocator.from_graph(graph)
         learner = Learner(
             ids.learner_id(),
-            Program(ids.program_id(), tuple(instructions)),
+            Program(
+                ids.program_id(),
+                tuple(instructions),
+                self.factory.mutate_initial_registers(
+                    source.program.initial_registers, rng
+                ),
+            ),
             source.action,
         )
         candidate = replace_learner(graph, team_index, learner_index, learner)

@@ -62,11 +62,30 @@ class TPGAgentController:
         graph: TPGGraph,
         *,
         memory: Memory | None = None,
+        persistent_registers: bool = False,
         operators: OperatorRegistry | None = None,
         max_steps: int | None = None,
         root_team_id: int | None = None,
     ) -> TPGAgentController:
-        """Infer the runtime shape and bind optional episode memory."""
+        """Infer the runtime shape and bind optional episode state.
+
+        Parameters
+        ----------
+        spec
+            Identity and shape of the agent.
+        graph
+            Graph that chooses the actions.
+        memory
+            Memory component whose values are appended to the observation.
+        persistent_registers
+            Let every program keep its registers between the decisions of an episode.
+        operators
+            Operator registry (default: every built-in operator).
+        max_steps
+            Limit on visited teams per decision (default: number of teams).
+        root_team_id
+            Root to start from; required when the graph declares several.
+        """
 
         if not isinstance(spec, AgentSpec):
             raise MultiAgentConfigurationError("spec must be an AgentSpec")
@@ -83,7 +102,12 @@ class TPGAgentController:
         return cls(
             spec,
             graph,
-            StatefulGraphRuntime(runtime, selected_memory, spec.observation_size),
+            StatefulGraphRuntime(
+                runtime,
+                selected_memory,
+                spec.observation_size,
+                persistent_registers=persistent_registers,
+            ),
             root_team_id=root_team_id,
         )
 
@@ -94,6 +118,9 @@ class TPGAgentController:
     @property
     def memory(self) -> Memory:
         return self.stateful_runtime.memory
+
+    def snapshot(self) -> MemorySnapshot:
+        return self.stateful_runtime.snapshot()
 
     def reset_episode(self) -> MemorySnapshot:
         return self.stateful_runtime.reset_episode()

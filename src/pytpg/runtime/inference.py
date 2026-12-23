@@ -7,11 +7,12 @@ from pytpg.runtime.config import RuntimeConfig
 
 
 def infer_register_count(teams: Iterable[TeamLike]) -> int:
-    """Return the smallest register file addressing every instruction."""
+    """Return the smallest register file holding every used or initialized register."""
 
     register_count = 1
     for team in teams:
         for learner in team.learners:
+            register_count = max(register_count, len(learner.program.initial_registers))
             for instruction in learner.program.instructions:
                 register_count = max(register_count, instruction.destination + 1)
                 for operand in instruction.operands:

@@ -42,3 +42,11 @@ def test_register_write_rejects_non_finite_or_boolean_values(value: float) -> No
 
     with pytest.raises(RegisterAccessError, match="real number|finite"):
         registers.write(RegisterIndex(0), value)
+
+
+def test_register_file_accepts_starting_values() -> None:
+    assert RegisterFile(3, (1.5, -2)).snapshot() == (1.5, -2.0, 0.0)
+    with pytest.raises(RegisterAccessError, match="do not fit"):
+        RegisterFile(1, (1.0, 2.0))
+    with pytest.raises(RegisterAccessError, match="finite"):
+        RegisterFile(1, (float("inf"),))

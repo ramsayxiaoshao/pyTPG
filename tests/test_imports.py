@@ -63,6 +63,7 @@ def test_runtime_public_api_imports() -> None:
         "OperatorFunction",
         "OperatorRegistry",
         "ProgramExecutor",
+        "ProgramRegisters",
         "RegisterAccessError",
         "RegisterFile",
         "RootSelectionError",

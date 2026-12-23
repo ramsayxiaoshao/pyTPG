@@ -67,16 +67,7 @@ def graph_to_data(graph: TPGGraph) -> dict[str, object]:
             }
             for learner in learners.values()
         ],
-        "programs": [
-            {
-                "id": int(program.id),
-                "instructions": [
-                    _instruction_to_data(instruction)
-                    for instruction in program.instructions
-                ],
-            }
-            for program in programs.values()
-        ],
+        "programs": [_program_to_data(program) for program in programs.values()],
     }
 
 
@@ -161,6 +152,18 @@ def _action_to_data(learner: Learner) -> dict[str, object]:
     return {"kind": "team_reference", "team_id": int(learner.action.team_id)}
 
 
+def _program_to_data(program: Program) -> dict[str, object]:
+    data: dict[str, object] = {
+        "id": int(program.id),
+        "instructions": [
+            _instruction_to_data(instruction) for instruction in program.instructions
+        ],
+    }
+    if program.initial_registers:
+        data["initial_registers"] = list(program.initial_registers)
+    return data
+
+
 def _instruction_to_data(instruction: Instruction) -> dict[str, object]:
     operands: list[dict[str, object]] = []
     for operand in instruction.operands:
@@ -182,7 +185,8 @@ def _programs_from_data(value: object) -> dict[int, Program]:
     for index, raw in enumerate(sequence(value, "graph.programs")):
         location = f"graph.programs[{index}]"
         item = mapping(raw, location)
-        exact_keys(item, {"id", "instructions"}, location)
+        optional = {"initial_registers"} & set(item)
+        exact_keys(item, {"id", "instructions"} | optional, location)
         program_id = integer(item["id"], f"{location}.id")
         if program_id in programs:
             raise InvalidSerializedDataError(f"duplicate program ID {program_id}")
@@ -192,7 +196,17 @@ def _programs_from_data(value: object) -> dict[int, Program]:
                 sequence(item["instructions"], f"{location}.instructions")
             )
         )
-        programs[program_id] = Program(ProgramID(program_id), instructions)
+        initial_registers = tuple(
+            finite_number(register, f"{location}.initial_registers[{position}]")
+            for position, register in enumerate(
+                sequence(
+                    item.get("initial_registers", []), f"{location}.initial_registers"
+                )
+            )
+        )
+        programs[program_id] = Program(
+            ProgramID(program_id), instructions, initial_registers
+        )
     return programs
 
 

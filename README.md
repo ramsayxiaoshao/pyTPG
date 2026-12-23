@@ -101,8 +101,10 @@ rather than relying on the shape inference provided by `graph.act`.
 - Reproducible multi-episode fitness with common seeds and a hard rollout bound.
 - Strict modern `terminated`/`truncated` handling and Discrete action mapping.
 - Explicit memory reset, snapshot, restore, and atomic update contracts.
-- Null, fixed-register, and oldest-to-newest observation-history memory.
-- Stateful traversal by observation augmentation without duplicated graph logic.
+- Stateful traversal with program registers that persist within an episode and,
+  optionally, evolved initial register values.
+- Alternative external memory appended to the observation: null, fixed-register, and
+  oldest-to-newest observation history.
 - Independent and heterogeneous controllers with transactional joint steps.
 - Safe immutable-graph parameter sharing with per-agent episode state.
 - Centralized shared control with mixed-radix heterogeneous joint actions.

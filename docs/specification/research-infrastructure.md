@@ -16,7 +16,7 @@ version-1 field set, including fields whose Python constructors have defaults.
 This prevents an omitted field from silently acquiring a different default in a
 future package release.
 
-The one optional field is `operators` in the genome configuration, which was added after version 1 was defined. It is written only when it differs from the original ten operators, and an omitted field always means those ten. Representations and digests of earlier configurations are therefore unchanged.
+Two optional fields in the genome configuration were added after version 1 was defined. `operators` is written only when it differs from the original ten operators, and an omitted field always means those ten. `evolve_initial_registers` is written only when it is enabled. Representations and digests of earlier configurations are therefore unchanged.
 
 ## Seed ownership
 
@@ -68,7 +68,8 @@ Standalone graphs use `format = "pytpg-graph"` and `format_version = 1`.
 Programs, learners, and teams are normalized into ordered tables. Teams store
 learner IDs, learners store program IDs and tagged actions, and instructions
 store tagged operands. This preserves shared learner/program values on load and
-supports graph cycles without recursive JSON. Unknown or missing fields,
+supports graph cycles without recursive JSON. A program stores `initial_registers`
+only when it has any; an omitted field means that registers start at zero. Unknown or missing fields,
 duplicate table IDs, unused table entries, invalid actions/operands, and
 unresolved memberships are rejected.
 
