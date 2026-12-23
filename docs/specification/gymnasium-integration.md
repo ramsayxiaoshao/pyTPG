@@ -84,6 +84,6 @@ for a particular task additionally depend on that environment's own contract.
 `GymnasiumFitness` MAY receive a `MemoryFactory`. One fresh memory component is
 created for each graph evaluation and reset before every episode. The graph then
 receives the adapter's flattened observation followed by the current memory
-values. Omitting the factory composes `NullMemory` and preserves the stateless
-Milestone 5 result. Exact memory semantics are specified in
-[Stateful memory](stateful-memory.md).
+values. With `persistent_registers=True`, programs keep their registers between the
+decisions of an episode. Omitting both preserves the stateless Milestone 5 result.
+Exact semantics are specified in [Stateful TPG](stateful-memory.md).

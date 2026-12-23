@@ -13,10 +13,22 @@ from pytpg.runtime import TraversalResult
 
 @dataclass(frozen=True, slots=True)
 class MemorySnapshot:
-    """Immutable memory values and their component-local revision."""
+    """Immutable episode state after some number of decisions.
+
+    Parameters
+    ----------
+    values
+        Values that a memory component appends to the observation.
+    revision
+        Number of updates of the memory component.
+    program_registers
+        Registers of every program executed so far, as ``(program ID, values)`` pairs
+        in ID order. Empty unless a stateful runtime keeps registers.
+    """
 
     values: tuple[float, ...]
     revision: int
+    program_registers: tuple[tuple[int, tuple[float, ...]], ...] = ()
 
     def __post_init__(self) -> None:
         if not isinstance(self.values, tuple):

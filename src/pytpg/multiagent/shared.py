@@ -112,11 +112,30 @@ class SharedControlRuntime:
         graph: TPGGraph,
         *,
         memory: Memory | None = None,
+        persistent_registers: bool = False,
         operators: OperatorRegistry | None = None,
         max_steps: int | None = None,
         root_team_id: int | None = None,
     ) -> SharedControlRuntime:
-        """Infer one runtime over concatenated observation and memory inputs."""
+        """Infer one runtime over concatenated observation and memory inputs.
+
+        Parameters
+        ----------
+        specs
+            Ordered agent roster.
+        graph
+            Graph that chooses the actions.
+        memory
+            Memory component whose values are appended to the observation.
+        persistent_registers
+            Let every program keep its registers between the decisions of an episode.
+        operators
+            Operator registry (default: every built-in operator).
+        max_steps
+            Limit on visited teams per decision (default: number of teams).
+        root_team_id
+            Root to start from; required when the graph declares several.
+        """
 
         selected_specs = validate_specs(specs)
         if not isinstance(graph, TPGGraph):
@@ -132,7 +151,12 @@ class SharedControlRuntime:
         return cls(
             selected_specs,
             graph,
-            StatefulGraphRuntime(runtime, selected_memory, observation_size),
+            StatefulGraphRuntime(
+                runtime,
+                selected_memory,
+                observation_size,
+                persistent_registers=persistent_registers,
+            ),
             root_team_id=root_team_id,
         )
 
@@ -169,7 +193,7 @@ class SharedControlRuntime:
 
     def end_episode(self) -> MemorySnapshot:
         self._require_active()
-        before = self.memory.snapshot()
+        before = self.stateful_runtime.snapshot()
         try:
             snapshot = self.stateful_runtime.end_episode()
         except Exception as error:

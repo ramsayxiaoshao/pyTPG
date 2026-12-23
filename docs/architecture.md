@@ -68,18 +68,19 @@ The Gymnasium import is lazy and available only through the `gymnasium` package
 extra. Mock-environment tests exercise the adapter without the extra, while a
 small CartPole integration test runs when it is installed.
 
-## Stateful memory composition
+## Stateful composition
 
 The `memory` layer depends only on public core and runtime contracts. A
-`StatefulGraphRuntime` owns an episode-scoped `Memory`, appends its snapshot to
-the raw observation, delegates unchanged traversal to `GraphRuntime`, and then
-updates memory once after a successful atomic action. Runtime and core never
-import memory.
+`StatefulGraphRuntime` owns the state of one episode and delegates traversal to
+`GraphRuntime`. By default that state is the registers of every executed program,
+which the runtime reads and updates through a plain mapping. Alternatively or
+additionally, an episode-scoped `Memory` is appended to the raw observation and
+updated once after a successful atomic action. Runtime and core never import memory.
 
-`NullMemory` preserves stateless behavior, `RegisterMemory` supplies validated
+An explicit `NullMemory` preserves stateless behavior, `RegisterMemory` supplies validated
 fixed-width state with pluggable updates, and `ObservationHistoryMemory` composes
-register memory into a deterministic history. Gymnasium fitness accepts a
-memory factory and resets the resulting component before every episode. This
+register memory into a deterministic history. Gymnasium fitness accepts
+`persistent_registers` and a memory factory and resets both before every episode. This
 keeps state out of immutable genomes and prevents population members from
 sharing live episode state.
 
@@ -89,7 +90,7 @@ The `multiagent` layer depends only on core, runtime, and memory. An
 `IndependentMultiAgentRuntime` owns an ordered tuple of agent controllers and
 supports heterogeneous observation widths, scalar action counts, graphs, and
 memory. Multiple controllers may share an immutable graph, but never a live
-runtime or memory owner. Synchronous independent steps snapshot all memories and
+runtime or memory owner. Synchronous independent steps snapshot all states and
 roll the complete group back if any controller fails.
 
 `SharedControlRuntime` concatenates observations in declared roster order and
@@ -164,7 +165,7 @@ core and runtime never depend on serialization.
 
 ## Runtime composition
 
-`RegisterFile` provides finite, bounds-checked ephemeral state.
+`RegisterFile` provides finite, bounds-checked state for one execution.
 `OperatorRegistry` owns named fixed-arity operators without global mutation.
 `ProgramExecutor` validates and executes a single program.
 `DeterministicRuntime` independently evaluates every learner and selects a team

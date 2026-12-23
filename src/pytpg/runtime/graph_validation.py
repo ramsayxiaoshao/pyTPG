@@ -275,6 +275,19 @@ class GraphValidator:
                     program_id=program.id,
                 )
             )
+        initial_count = len(program.initial_registers)
+        if initial_count > executor.config.register_count:
+            issues.append(
+                GraphValidationIssue(
+                    "error",
+                    "invalid_initial_registers",
+                    f"program {program.id} initializes {initial_count} registers but "
+                    f"only {executor.config.register_count} exist",
+                    team_id=team_id,
+                    learner_id=learner.id,
+                    program_id=program.id,
+                )
+            )
         for position, instruction in enumerate(program.instructions):
             try:
                 executor.validate_instruction(instruction, position)

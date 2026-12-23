@@ -56,6 +56,10 @@ class GenomeConfig:
     operators
         Names of the built-in operators used in new and mutated instructions. The
         order matters for reproducibility.
+    evolve_initial_registers
+        Give every program its own random starting values for its registers and
+        mutate them together with its instructions. By default, registers start at
+        zero.
     """
 
     input_size: int
@@ -66,6 +70,7 @@ class GenomeConfig:
     constant_min: float = -1.0
     constant_max: float = 1.0
     operators: tuple[str, ...] = DEFAULT_OPERATOR_NAMES
+    evolve_initial_registers: bool = False
 
     def __post_init__(self) -> None:
         RuntimeConfig(self.input_size, self.register_count)
@@ -115,6 +120,8 @@ class GenomeConfig:
             raise EvolutionConfigurationError(f"unknown built-in operators {unknown}")
         if len(set(self.operators)) != len(self.operators):
             raise EvolutionConfigurationError("operators must not contain duplicates")
+        if not isinstance(self.evolve_initial_registers, bool):
+            raise EvolutionConfigurationError("evolve_initial_registers must be a bool")
 
 
 class GenomeFactory:
@@ -253,7 +260,54 @@ class GenomeFactory:
             raise EvolutionConfigurationError(msg)
         instructions = [self.random_instruction(rng) for _ in range(length - 1)]
         instructions.append(self.random_instruction(rng, destination=RegisterIndex(0)))
-        return Program(program_id, tuple(instructions))
+        return Program(
+            program_id, tuple(instructions), self.random_initial_registers(rng)
+        )
+
+    def random_initial_registers(self, rng: RandomGenerator) -> tuple[float, ...]:
+        """Draw one starting value per register, if the genome evolves them.
+
+        Parameters
+        ----------
+        rng
+            Source of random draws; unused if registers start at zero.
+        """
+
+        if not self.config.evolve_initial_registers:
+            return ()
+        return tuple(
+            float(rng.uniform(self.config.constant_min, self.config.constant_max))
+            for _ in range(self.config.register_count)
+        )
+
+    def mutate_initial_registers(
+        self,
+        values: tuple[float, ...],
+        rng: RandomGenerator,
+    ) -> tuple[float, ...]:
+        """Perturb every starting value, if the genome evolves them.
+
+        Each value is multiplied by a factor drawn uniformly from [0.5, 2) and
+        changes sign with probability 0.1, the rule of AutoML-Zero (Real et al.,
+        2020). A product that overflows keeps the old value.
+
+        Parameters
+        ----------
+        values
+            Starting values of the parent program.
+        rng
+            Source of random draws; unused if registers start at zero.
+        """
+
+        if not self.config.evolve_initial_registers:
+            return values
+        mutated: list[float] = []
+        for value in values:
+            candidate = value * float(rng.uniform(0.5, 2.0))
+            if float(rng.random()) < 0.1:
+                candidate = -candidate
+            mutated.append(candidate if math.isfinite(candidate) else value)
+        return tuple(mutated)
 
     def random_atomic_learner(
         self,

@@ -1,20 +1,34 @@
 """Finite, bounds-checked registers for the reference executor."""
 
 import math
+from collections.abc import Sequence
 
 from pytpg.runtime.errors import RegisterAccessError
 
 
 class RegisterFile:
-    """A mutable register file owned by one program execution."""
+    """A mutable register file owned by one program execution.
+
+    Parameters
+    ----------
+    count
+        Number of registers.
+    values
+        Starting values of registers ``0, 1, ...``; the remaining ones start at zero.
+    """
 
     __slots__ = ("_values",)
 
-    def __init__(self, count: int) -> None:
+    def __init__(self, count: int, values: Sequence[float] = ()) -> None:
         if isinstance(count, bool) or not isinstance(count, int) or count < 1:
             msg = f"register count must be a positive integer, got {count!r}"
             raise RegisterAccessError(msg)
+        if len(values) > count:
+            msg = f"{len(values)} starting values do not fit {count} registers"
+            raise RegisterAccessError(msg)
         self._values = [0.0] * count
+        for index, value in enumerate(values):
+            self.write(index, value)
 
     @property
     def count(self) -> int:

@@ -13,11 +13,17 @@ from pytpg.core import (
     Program,
     ProgramID,
     RegisterIndex,
+    RegisterOperand,
     Team,
     TeamID,
     TPGGraph,
 )
-from pytpg.memory import MemorySnapshot, ObservationHistoryMemory, RegisterMemory
+from pytpg.memory import (
+    MemorySnapshot,
+    MemoryUpdate,
+    ObservationHistoryMemory,
+    RegisterMemory,
+)
 from pytpg.multiagent import (
     AgentID,
     AgentSpec,
@@ -167,3 +173,62 @@ def test_episode_lifecycle_and_external_controller_mutation_are_detected() -> No
 def test_controller_rejects_graph_actions_outside_agent_space() -> None:
     with pytest.raises(MultiAgentConfigurationError, match="atomic action 2"):
         TPGAgentController.create(AgentSpec(AgentID("agent"), 1, 2), constant_graph(2))
+
+
+def counter_graph() -> TPGGraph:
+    """Bid the number of decisions made so far in the episode."""
+
+    program = Program(
+        ProgramID(0),
+        (
+            Instruction(
+                OperatorName("add"),
+                RegisterIndex(0),
+                (RegisterOperand(RegisterIndex(0)), ConstantOperand(1.0)),
+            ),
+        ),
+    )
+    team = Team(TeamID(0), (Learner(LearnerID(0), program, AtomicAction(ActionID(0))),))
+    return TPGGraph((team,), (team.id,))
+
+
+def test_agents_keep_separate_registers_and_roll_them_back() -> None:
+    def fail_second_update(
+        previous: MemorySnapshot, context: MemoryUpdate
+    ) -> tuple[float, ...]:
+        del context
+        if previous.revision == 1:
+            raise RuntimeError("injected update failure")
+        return previous.values
+
+    graph = counter_graph()
+    first = TPGAgentController.create(
+        AgentSpec(AgentID("first"), 0, 1), graph, persistent_registers=True
+    )
+    second = TPGAgentController.create(
+        AgentSpec(AgentID("second"), 0, 1),
+        graph,
+        memory=RegisterMemory(1, updater=fail_second_update),
+        persistent_registers=True,
+    )
+    runtime = IndependentMultiAgentRuntime((first, second))
+    runtime.reset_episode()
+    observations = {AgentID("first"): (), AgentID("second"): ()}
+    runtime.step(observations)
+
+    with pytest.raises(RuntimeError, match="injected"):
+        runtime.step(observations)
+
+    for controller in runtime.controllers:
+        assert controller.snapshot().program_registers == ((0, (1.0,)),)
+
+
+def test_agents_reset_registers_every_decision_by_default() -> None:
+    controller = TPGAgentController.create(
+        AgentSpec(AgentID("agent"), 0, 1), counter_graph()
+    )
+    controller.reset_episode()
+
+    bids = [controller.traverse(()).traversal.steps[0].bid for _ in range(2)]
+
+    assert bids == [1.0, 1.0]

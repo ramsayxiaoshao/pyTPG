@@ -24,7 +24,7 @@ Python team object.
 ## Bidding and team selection
 
 A team is a non-empty ordered tuple of learners. The deterministic runtime MUST
-execute every learner program independently from zero registers and retain each
+execute every learner program independently from its initial registers and retain each
 raw finite register-0 output as its bid. It selects the greatest bid. When two or
 more learners have equal greatest bids, the learner appearing first in the team
 tuple wins. Learner IDs do not participate in tie-breaking and selection consumes
@@ -40,8 +40,8 @@ winner contains a `TeamReference`, the Milestone 1 runtime raises
 `TeamReferenceRequiresGraphError`; it MUST NOT guess a traversal policy. The
 graph runtime defines reference eligibility and cycle handling in
 [Graph traversal and invariants](graph.md). Learner sharing and memory ownership
-are independent: Milestone 6 memory belongs to a stateful controller episode,
-not to a learner or team. See [Stateful memory](stateful-memory.md).
+are independent: memory and persistent registers belong to a stateful controller
+episode, not to a learner or team. See [Stateful TPG](stateful-memory.md).
 
 `Team.act(observation)` is the low-level convenience form. It infers the smallest
 register count capable of addressing the team's existing instructions and takes

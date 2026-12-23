@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import MutableMapping, Sequence
 from dataclasses import dataclass
 from typing import Literal, TypeAlias
 
@@ -27,6 +27,7 @@ from pytpg.runtime.trace import (
 )
 
 TraversalActionKind: TypeAlias = Literal["atomic", "team_reference"]
+ProgramRegisters: TypeAlias = MutableMapping[int, tuple[float, ...]]
 
 
 @dataclass(frozen=True, slots=True)
@@ -138,10 +139,29 @@ class GraphRuntime:
         observation: Sequence[float],
         *,
         root_team_id: int | None = None,
+        registers: ProgramRegisters | None = None,
     ) -> TraversalResult:
-        """Traverse until an atomic action wins or a safety error is raised."""
+        """Traverse until an atomic action wins or a safety error is raised.
 
-        return self._traverse(graph, observation, root_team_id=root_team_id)
+        Parameters
+        ----------
+        graph
+            Graph to traverse.
+        observation
+            One finite value per configured input.
+        root_team_id
+            Root to start from; required when the graph declares several.
+        registers
+            Register values left by earlier decisions, by program ID. Each executed
+            program continues from its entry, or from its initial registers if it has
+            none, and stores its final registers there. The mapping is changed in
+            place, also when traversal fails part-way. By default, every execution
+            starts from the initial registers.
+        """
+
+        return self._traverse(
+            graph, observation, root_team_id=root_team_id, registers=registers
+        )
 
     def traverse_detailed(
         self,
@@ -149,11 +169,29 @@ class GraphRuntime:
         observation: Sequence[float],
         *,
         root_team_id: int | None = None,
+        registers: ProgramRegisters | None = None,
     ) -> DetailedTraversalResult:
-        """Capture every eligible bid once, plus non-executed excluded learners."""
+        """Capture every eligible bid once, plus non-executed excluded learners.
+
+        Parameters
+        ----------
+        graph
+            Graph to traverse.
+        observation
+            One finite value per configured input.
+        root_team_id
+            Root to start from; required when the graph declares several.
+        registers
+            Register values left by earlier decisions, as in :meth:`traverse`.
+        """
+
         decisions: list[TeamDecisionTrace] = []
         result = self._traverse(
-            graph, observation, root_team_id=root_team_id, decisions=decisions
+            graph,
+            observation,
+            root_team_id=root_team_id,
+            registers=registers,
+            decisions=decisions,
         )
         return DetailedTraversalResult(
             decisions[0].team_id, result.action_id, tuple(decisions)
@@ -165,6 +203,7 @@ class GraphRuntime:
         observation: Sequence[float],
         *,
         root_team_id: int | None,
+        registers: ProgramRegisters | None,
         decisions: list[TeamDecisionTrace] | None = None,
     ) -> TraversalResult:
         if self.validate_before_execution:
@@ -196,7 +235,9 @@ class GraphRuntime:
                 )
                 raise NoEligibleLearnerError(msg)
 
-            winner, bid, bids = self._select_eligible(eligible, observation)
+            winner, bid, bids = self._select_eligible(
+                eligible, observation, registers
+            )
             if decisions is not None:
                 bid_by_id = {
                     item.id: value for item, value in zip(eligible, bids, strict=True)
@@ -274,13 +315,20 @@ class GraphRuntime:
         self,
         learners: tuple[LearnerLike, ...],
         observation: Sequence[float],
+        registers: ProgramRegisters | None,
     ) -> tuple[LearnerLike, float, tuple[float, ...]]:
-        bids = tuple(
-            self.runtime.executor.execute(learner.program, observation).output
-            for learner in learners
-        )
+        bids: list[float] = []
+        for learner in learners:
+            program = learner.program
+            if registers is None:
+                result = self.runtime.executor.execute(program, observation)
+            else:
+                previous = registers.get(program.id)
+                result = self.runtime.executor.execute(program, observation, previous)
+                registers[program.id] = result.registers
+            bids.append(result.output)
         winner_index = max(range(len(learners)), key=bids.__getitem__)
-        return learners[winner_index], bids[winner_index], bids
+        return learners[winner_index], bids[winner_index], tuple(bids)
 
     @staticmethod
     def _resolve_root(graph: GraphLike, root_team_id: int | None) -> int:
@@ -300,6 +348,7 @@ class GraphRuntime:
 
 __all__ = [
     "GraphRuntime",
+    "ProgramRegisters",
     "TraversalActionKind",
     "TraversalResult",
     "TraversalStep",

@@ -80,8 +80,9 @@ class TPGConfig:
     def to_dict(self) -> dict[str, object]:
         """Return the stable JSON-compatible configuration representation.
 
-        ``operators`` is written only when it differs from the original ten, so the
-        representation and digest of earlier configurations do not change.
+        ``operators`` is written only when it differs from the original ten, and
+        ``evolve_initial_registers`` only when it is enabled, so the representation
+        and digest of earlier configurations do not change.
         """
 
         value = asdict(self)
@@ -89,6 +90,8 @@ class TPGConfig:
         operators = genome.pop("operators")
         if operators != _VERSION_1_OPERATORS:
             genome["operators"] = list(operators)
+        if not genome["evolve_initial_registers"]:
+            del genome["evolve_initial_registers"]
         return value
 
     @classmethod
@@ -117,6 +120,7 @@ class TPGConfig:
         operators = genome.pop("operators", _VERSION_1_OPERATORS)
         if not isinstance(operators, (list, tuple)):
             raise EvolutionConfigurationError("genome operators must be a list")
+        evolve_initial_registers = genome.pop("evolve_initial_registers", False)
         mutation = _mapping(root["mutation"], "mutation")
         reproduction = _mapping(root["reproduction"], "reproduction")
         _require_keys(
@@ -133,6 +137,7 @@ class TPGConfig:
             "genome",
         )
         genome["operators"] = tuple(cast(list[str], operators))
+        genome["evolve_initial_registers"] = evolve_initial_registers
         _require_keys(
             mutation,
             {

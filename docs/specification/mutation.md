@@ -54,6 +54,10 @@ They are deterministic and graph-local; no process-global counter is used.
   redrawn. A source-kind change keeps the operand's index when that index is
   in range for the new kind, and draws a new one otherwise. A redrawn constant
   equal to the old value is an explicit no-op. The learner is cloned.
+- **Initial registers** are not a separate category. If the genome evolves them,
+  each instruction insertion, deletion, or modification also multiplies every
+  starting value of that program by a factor drawn uniformly from `[0.5, 2)` and
+  flips its sign with probability 0.1. A product that overflows keeps the old value.
 - **Learner action mutation** chooses uniformly from all alternative atomic
   actions and non-self team references. The last atomic learner in a team may
   change only to another atomic action.

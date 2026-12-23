@@ -15,7 +15,7 @@ Text marked **unresolved** is not an implementation contract.
 - [Mutation semantics](mutation.md)
 - [Reproducible research infrastructure](research-infrastructure.md)
 - [Gymnasium integration](gymnasium-integration.md)
-- [Stateful memory](stateful-memory.md)
+- [Stateful TPG](stateful-memory.md)
 - [Multi-agent TPG](multi-agent.md)
 - [Open algorithmic questions](open-questions.md)
 

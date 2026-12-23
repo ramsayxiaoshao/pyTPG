@@ -102,27 +102,42 @@ class ProgramExecutor:
         self,
         program: ProgramLike,
         observation: Sequence[float],
+        registers: Sequence[float] | None = None,
     ) -> ExecutionResult:
-        """Execute with fresh zero registers and return a finite raw bid."""
+        """Execute with a private register file and return a finite raw bid.
+
+        Parameters
+        ----------
+        program
+            Program to execute.
+        observation
+            One finite value per configured input.
+        registers
+            Register values to continue from, such as those left by an earlier
+            execution. By default, registers start from ``program.initial_registers``.
+        """
 
         normalized_observation = self.normalize_observation(observation)
         self.validate(program)
-        registers = RegisterFile(self.config.register_count)
+        register_file = RegisterFile(
+            self.config.register_count,
+            program.initial_registers if registers is None else registers,
+        )
 
         for instruction in program.instructions:
             operator = self.operators.resolve(instruction.operator)
             operands = tuple(
-                self._resolve_operand(operand, normalized_observation, registers)
+                self._resolve_operand(operand, normalized_observation, register_file)
                 for operand in instruction.operands
             )
             if operator.reads_destination:
-                operands += (registers.read(instruction.destination),)
+                operands += (register_file.read(instruction.destination),)
             result = self._apply_operator(operator, operands)
-            registers.write(instruction.destination, result)
+            register_file.write(instruction.destination, result)
 
         return ExecutionResult(
-            output=registers.read(0),
-            registers=registers.snapshot(),
+            output=register_file.read(0),
+            registers=register_file.snapshot(),
         )
 
     def normalize_observation(

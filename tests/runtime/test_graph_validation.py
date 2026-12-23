@@ -156,3 +156,16 @@ def test_unknown_operator_is_reported_with_location() -> None:
     assert issue.team_id == 0
     assert issue.learner_id == 0
     assert issue.program_id == 0
+
+
+def test_initial_registers_must_fit_the_register_file() -> None:
+    source = learner(0, AtomicAction(ActionID(0)))
+    program = Program(ProgramID(0), source.program.instructions, (1.0, 2.0))
+    team = Team(TeamID(0), (Learner(source.id, program, source.action),))
+    graph = TPGGraph((team,), (team.id,))
+
+    report = graph.validate(RuntimeConfig(input_size=0, register_count=1))
+
+    assert [issue.code for issue in report.errors] == ["invalid_initial_registers"]
+    assert graph.validate().is_valid
+    assert graph.act(()) == 0

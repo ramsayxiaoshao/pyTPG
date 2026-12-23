@@ -226,3 +226,24 @@ def test_runtime_configuration_rejects_invalid_sizes(
 ) -> None:
     with pytest.raises(RuntimeConfigurationError):
         RuntimeConfig(input_size, register_count)
+
+
+def test_execution_starts_from_initial_or_supplied_registers() -> None:
+    program = Program(
+        ProgramID(0),
+        (
+            Instruction(
+                OperatorName("add"),
+                RegisterIndex(0),
+                (RegisterOperand(RegisterIndex(0)), RegisterOperand(RegisterIndex(1))),
+            ),
+        ),
+        initial_registers=(1.0, 0.5),
+    )
+    executor = ProgramExecutor(RuntimeConfig(input_size=0, register_count=3))
+
+    first = executor.execute(program, ())
+
+    assert first.registers == (1.5, 0.5, 0.0)
+    assert executor.execute(program, ()) == first
+    assert executor.execute(program, (), first.registers).registers == (2.0, 0.5, 0.0)

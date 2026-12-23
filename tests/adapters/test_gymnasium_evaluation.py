@@ -31,6 +31,7 @@ from pytpg.core import (
     Program,
     ProgramID,
     RegisterIndex,
+    RegisterOperand,
     Team,
     TeamID,
     TPGGraph,
@@ -324,3 +325,54 @@ def test_context_manager_cannot_reopen_closed_adapter() -> None:
     with pytest.raises(GymnasiumEpisodeStateError, match="closed"):
         with adapter:
             pass
+
+
+def register_recall_graph() -> TPGGraph:
+    """Accumulate the only input in register 1 and bid plus or minus its value."""
+
+    accumulate = Instruction(
+        OperatorName("add"),
+        RegisterIndex(1),
+        (RegisterOperand(RegisterIndex(1)), InputOperand(InputIndex(0))),
+    )
+    learners: list[Learner] = []
+    for action_id, sign in enumerate((-1.0, 1.0)):
+        bid = Instruction(
+            OperatorName("multiply"),
+            RegisterIndex(0),
+            (ConstantOperand(sign), RegisterOperand(RegisterIndex(1))),
+        )
+        program = Program(ProgramID(action_id), (accumulate, bid))
+        learners.append(
+            Learner(LearnerID(action_id), program, AtomicAction(ActionID(action_id)))
+        )
+    team = Team(TeamID(0), tuple(learners))
+    return TPGGraph((team,), (team.id,))
+
+
+@pytest.mark.parametrize(("persistent", "fitness"), [(True, 1.0), (False, 0.5)])
+def test_fitness_can_keep_registers_within_each_episode(
+    persistent: bool, fitness: float
+) -> None:
+    evaluator = GymnasiumFitness(
+        lambda: cast(GymnasiumEnvironment, RecallEnvironment()),
+        GymnasiumEvaluationConfig((2, 3, 5, 4), max_episode_steps=2),
+        persistent_registers=persistent,
+    )
+
+    assert evaluator(register_recall_graph()) == fitness
+
+
+def test_fitness_is_stateless_by_default() -> None:
+    evaluator = GymnasiumFitness(
+        lambda: cast(GymnasiumEnvironment, RecallEnvironment()),
+        GymnasiumEvaluationConfig((2,)),
+    )
+    assert evaluator.persistent_registers is False
+
+    with pytest.raises(GymnasiumEvaluationError, match="persistent_registers"):
+        GymnasiumFitness(
+            evaluator.environment_factory,
+            evaluator.config,
+            persistent_registers=cast(bool, 1),
+        )

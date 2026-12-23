@@ -58,6 +58,9 @@ class ProgramLike(Protocol):
     @property
     def instructions(self) -> tuple[InstructionLike, ...]: ...
 
+    @property
+    def initial_registers(self) -> tuple[float, ...]: ...
+
 
 class AtomicActionLike(Protocol):
     """Read-only atomic action shape consumed during team selection."""
